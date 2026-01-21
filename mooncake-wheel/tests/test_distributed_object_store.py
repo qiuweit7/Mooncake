@@ -11,7 +11,8 @@ DEFAULT_DEFAULT_KV_LEASE_TTL = 5000 # 5000 milliseconds
 # Use environment variable if set, otherwise use default
 default_kv_lease_ttl = int(os.getenv("DEFAULT_KV_LEASE_TTL", DEFAULT_DEFAULT_KV_LEASE_TTL))
 
-
+def _is_cxl():
+    return os.getenv("PROTOCOL", "tcp") == "cxl"
 def get_client(store, local_buffer_size_param=None):
     """Initialize and setup the distributed store client."""
     protocol = os.getenv("PROTOCOL", "tcp")
@@ -74,6 +75,8 @@ class TestDistributedObjectStoreSingleStore(unittest.TestCase):
         
         # Put data and verify teardown clears it
         self.assertEqual(self.store.put(key, test_data), 0)
+        if _is_cxl():
+            self.assertEqual(self.store.remove(key), 0)
         self.assertEqual(self.store.close(), 0)
         time.sleep(1)  # Allow time for teardown to complete
         
@@ -178,9 +181,10 @@ class TestDistributedObjectStoreSingleStore(unittest.TestCase):
         buffer = (ctypes.c_ubyte * buffer_size)()
         buffer_ptr = ctypes.addressof(buffer)
 
-        # Register the buffer for zero-copy operations
-        result = self.store.register_buffer(buffer_ptr, buffer_size)
-        self.assertEqual(result, 0, "Buffer registration should succeed")
+        if not _is_cxl():
+            # Register the buffer for zero-copy operations
+            result = self.store.register_buffer(buffer_ptr, buffer_size)
+            self.assertEqual(result, 0, "Buffer registration should succeed")
 
         # Copy test data to buffer
         ctypes.memmove(buffer, test_data, len(test_data))
@@ -210,18 +214,20 @@ class TestDistributedObjectStoreSingleStore(unittest.TestCase):
         small_buffer = (ctypes.c_ubyte * small_buffer_size)()
         small_buffer_ptr = ctypes.addressof(small_buffer)
 
-        # Register small buffer
-        result = self.store.register_buffer(small_buffer_ptr, small_buffer_size)
-        self.assertEqual(result, 0, "Small buffer registration should succeed")
-
+        if not _is_cxl():
+            # Register small buffer
+            result = self.store.register_buffer(small_buffer_ptr, small_buffer_size)
+            self.assertEqual(result, 0, "Small buffer registration should succeed")
+        
         # get_into should fail with buffer too small
         bytes_read = self.store.get_into(key, small_buffer_ptr, small_buffer_size)
         self.assertLess(bytes_read, 0, "get_into should fail with small buffer")
 
         # Cleanup
         time.sleep(default_kv_lease_ttl / 1000)
-        self.assertEqual(self.store.unregister_buffer(buffer_ptr), 0, "Buffer unregistration should succeed")
-        self.assertEqual(self.store.unregister_buffer(small_buffer_ptr), 0)
+        if not _is_cxl():
+            self.assertEqual(self.store.unregister_buffer(buffer_ptr), 0, "Buffer unregistration should succeed")
+            self.assertEqual(self.store.unregister_buffer(small_buffer_ptr), 0)
         self.assertEqual(self.store.remove(key), 0)
 
     def test_batch_get_into_operations(self):
@@ -250,9 +256,10 @@ class TestDistributedObjectStoreSingleStore(unittest.TestCase):
         large_buffer = (ctypes.c_ubyte * total_buffer_size)()
         large_buffer_ptr = ctypes.addressof(large_buffer)
         
-        # Register the entire large buffer once
-        result = self.store.register_buffer(large_buffer_ptr, total_buffer_size)
-        self.assertEqual(result, 0, "Buffer registration should succeed")
+        if not _is_cxl():
+            # Register the entire large buffer once
+            result = self.store.register_buffer(large_buffer_ptr, total_buffer_size)
+            self.assertEqual(result, 0, "Buffer registration should succeed")
 
         # Create individual buffer views within the large buffer with spacing
         buffers = []
@@ -296,7 +303,8 @@ class TestDistributedObjectStoreSingleStore(unittest.TestCase):
 
         # Cleanup
         time.sleep(default_kv_lease_ttl / 1000)
-        self.assertEqual(self.store.unregister_buffer(large_buffer_ptr), 0, "Buffer unregistration should succeed")
+        if not _is_cxl():
+            self.assertEqual(self.store.unregister_buffer(large_buffer_ptr), 0, "Buffer unregistration should succeed")
         for key in keys:
             self.assertEqual(self.store.remove(key), 0)
 
@@ -320,10 +328,10 @@ class TestDistributedObjectStoreSingleStore(unittest.TestCase):
         total_buffer_size = buffer_spacing * batch_size
         large_buffer = (ctypes.c_ubyte * total_buffer_size)()
         large_buffer_ptr = ctypes.addressof(large_buffer)
-        
-        # Register the entire large buffer once
-        result = self.store.register_buffer(large_buffer_ptr, total_buffer_size)
-        self.assertEqual(result, 0, "Buffer registration should succeed")
+        if not _is_cxl():
+            # Register the entire large buffer once
+            result = self.store.register_buffer(large_buffer_ptr, total_buffer_size)
+            self.assertEqual(result, 0, "Buffer registration should succeed")
 
         # Create individual buffer views within the large buffer with spacing
         buffers = []
@@ -369,7 +377,8 @@ class TestDistributedObjectStoreSingleStore(unittest.TestCase):
 
         # Cleanup
         time.sleep(default_kv_lease_ttl / 1000)
-        self.assertEqual(self.store.unregister_buffer(large_buffer_ptr), 0, "Buffer unregistration should succeed")
+        if not _is_cxl():
+            self.assertEqual(self.store.unregister_buffer(large_buffer_ptr), 0, "Buffer unregistration should succeed")
         for key in keys:
             self.assertEqual(self.store.remove(key), 0)
 

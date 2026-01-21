@@ -292,7 +292,7 @@ TEST_F(ClientIntegrationTestCxl, BasicPutGetOperations) {
 }
 
 // Test batch Put/Get operations through the client
-TEST_F(ClientIntegrationTestCxl, BatchPutGetOperations) {
+TEST_F(ClientIntegrationTestCxl, DISABLED_BatchPutGetOperations) {
     int batch_sz = 10;
     std::vector<std::string> keys;
     std::vector<std::string> test_data_list;

@@ -26,7 +26,20 @@ class MasterMetricManager {
     void inc_total_mem_capacity(const std::string& segment, int64_t val = 1);
     void dec_total_mem_capacity(const std::string& segment, int64_t val = 1);
     void reset_total_mem_capacity();
-    double get_global_mem_used_ratio(void);
+    void inc_allocated_dram_size(const std::string& segment, int64_t val = 1);
+    void dec_allocated_dram_size(const std::string& segment, int64_t val = 1);
+    void reset_allocated_dram_size();
+    void inc_total_dram_capacity(const std::string& segment, int64_t val = 1);
+    void dec_total_dram_capacity(const std::string& segment, int64_t val = 1);
+    void reset_total_dram_capacity();
+    void inc_allocated_cxl_size(const std::string& segment, int64_t val = 1);
+    void dec_allocated_cxl_size(const std::string& segment, int64_t val = 1);
+    void reset_allocated_cxl_size();
+    void inc_total_cxl_capacity(const std::string& segment, int64_t val = 1);
+    void dec_total_cxl_capacity(const std::string& segment, int64_t val = 1);
+    void reset_total_cxl_capacity();
+    // double get_global_mem_used_ratio(void);
+    std::vector<double> get_global_mem_used_ratio(void);
 
     void inc_mem_cache_hit_nums(int64_t val = 1);
     void inc_file_cache_hit_nums(int64_t val = 1);
@@ -59,9 +72,14 @@ class MasterMetricManager {
     void dec_total_mem_capacity(int64_t val = 1);
     int64_t get_allocated_mem_size();
     int64_t get_total_mem_capacity();
-    double get_segment_mem_used_ratio(const std::string& segment);
+    // double get_segment_mem_used_ratio(const std::string& segment);
+    std::vector<double> get_segment_mem_used_ratio(const std::string& segment);
     int64_t get_segment_allocated_mem_size(const std::string& segment);
     int64_t get_segment_total_mem_capacity(const std::string& segment);
+    int64_t get_segment_allocated_dram_size(const std::string& segment);
+    int64_t get_segment_total_dram_capacity(const std::string& segment);
+    int64_t get_segment_allocated_cxl_size(const std::string& segment);
+    int64_t get_segment_total_cxl_capacity(const std::string& segment);
 
     // File Storage Metrics
     void inc_allocated_file_size(int64_t val = 1);
@@ -308,6 +326,26 @@ class MasterMetricManager {
     ylt::metric::dynamic_gauge_1t
         mem_total_capacity_per_segment_;  // Segment memory capacity update for
                                           // gauge
+
+    // DRAM Storage Metrics
+    ylt::metric::gauge_t
+        allocated_dram_size_;
+    ylt::metric::gauge_t
+        total_dram_capacity_;
+    ylt::metric::dynamic_gauge_1t
+        allocated_dram_size_per_segment_;
+    ylt::metric::dynamic_gauge_1t
+        total_dram_capacity_per_segment_;
+
+    // CXL Storage Metrics
+    ylt::metric::gauge_t
+        allocated_cxl_size_;
+    ylt::metric::gauge_t
+        total_cxl_capacity_;
+    ylt::metric::dynamic_gauge_1t
+        allocated_cxl_size_per_segment_;
+    ylt::metric::dynamic_gauge_1t
+        total_cxl_capacity_per_segment_;
 
     // File Storage Metrics
     ylt::metric::gauge_t file_allocated_size_;

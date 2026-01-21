@@ -51,6 +51,8 @@ void AllocatedBuffer::change_to_cxl(std::string client_segment_name) {
     buffer_ptr_ = reinterpret_cast<void*>(offset_raw - DEFAULT_CXL_BASE);
     protocol = "cxl";
     segment_name_ = client_segment_name;
+    MasterMetricManager::instance().dec_allocated_dram_size(segment_name_, size_);
+    MasterMetricManager::instance().inc_allocated_cxl_size(segment_name_, size_);
 }
 
 void* AllocatedBuffer::get_vaddr_from_cxl() {
@@ -138,6 +140,7 @@ std::unique_ptr<AllocatedBuffer> CachelibBufferAllocator::allocate(
             << " segment=" << segment_name_ << " address=" << buffer;
     cur_size_.fetch_add(size);
     MasterMetricManager::instance().inc_allocated_mem_size(segment_name_, size);
+    MasterMetricManager::instance().inc_allocated_dram_size(segment_name_, size);
     return std::make_unique<AllocatedBuffer>(shared_from_this(), buffer, size);
 }
 
@@ -153,6 +156,13 @@ void CachelibBufferAllocator::deallocate(AllocatedBuffer* handle) {
         cur_size_.fetch_sub(freed_size);
         MasterMetricManager::instance().dec_allocated_mem_size(segment_name_,
                                                                freed_size);
+        if (handle->get_descriptor().protocol_ == "cxl") {
+            MasterMetricManager::instance().dec_allocated_cxl_size(segment_name_,
+                                                               freed_size);
+        } else {
+            MasterMetricManager::instance().dec_allocated_dram_size(segment_name_,
+                                                               freed_size);
+        }                                                        
         VLOG(1) << "deallocation_succeeded address=" << handle->buffer_ptr_
                 << " size=" << freed_size << " segment=" << segment_name_;
     } catch (const std::exception& e) {

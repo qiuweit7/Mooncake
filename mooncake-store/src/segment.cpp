@@ -25,6 +25,8 @@ ErrorCode ScopedSegmentAccess::MountSegment(const Segment& segment,
             segment_manager_->mounted_segments_[segment.id] = {
                 segment, SegmentStatus::OK, allocator};
             segment_manager_->client_by_name_[segment.name] = client_id;
+            MasterMetricManager::instance().inc_total_cxl_capacity(segment.name,
+                                                                   size);
             MasterMetricManager::instance().inc_total_mem_capacity(segment.name,
                                                                    size);
 
@@ -108,6 +110,7 @@ ErrorCode ScopedSegmentAccess::MountSegment(const Segment& segment,
         segment, SegmentStatus::OK, std::move(allocator)};
     segment_manager_->client_by_name_[segment.name] = client_id;
     MasterMetricManager::instance().inc_total_mem_capacity(segment.name, size);
+    MasterMetricManager::instance().inc_total_dram_capacity(segment.name, size);
 
     return ErrorCode::OK;
 }
@@ -232,6 +235,8 @@ ErrorCode ScopedSegmentAccess::CommitUnmountSegment(
     // Decrease the total capacity
     if (!is_cxl) {
         MasterMetricManager::instance().dec_total_mem_capacity(
+            segment_name, metrics_dec_capacity);
+        MasterMetricManager::instance().dec_total_dram_capacity(
             segment_name, metrics_dec_capacity);
     }
 

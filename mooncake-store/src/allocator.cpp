@@ -149,7 +149,11 @@ void CachelibBufferAllocator::deallocate(AllocatedBuffer* handle) {
         void* buffer = handle->get_descriptor().protocol_ == "cxl"
                            ? handle->get_vaddr_from_cxl()
                            : handle->buffer_ptr_;
+        void* buffer = handle->get_descriptor().protocol_ == "cxl"
+                           ? handle->get_vaddr_from_cxl()
+                           : handle->buffer_ptr_;
         // Deallocate memory using CacheLib.
+        memory_allocator_->free(buffer);
         memory_allocator_->free(buffer);
         size_t freed_size =
             handle->size_;  // Store size before handle might become invalid

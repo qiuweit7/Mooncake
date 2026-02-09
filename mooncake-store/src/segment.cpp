@@ -25,10 +25,6 @@ ErrorCode ScopedSegmentAccess::MountSegment(const Segment& segment,
             segment_manager_->mounted_segments_[segment.id] = {
                 segment, SegmentStatus::OK, allocator};
             segment_manager_->client_by_name_[segment.name] = client_id;
-            MasterMetricManager::instance().inc_total_cxl_capacity(segment.name,
-                                                                   size);
-            MasterMetricManager::instance().inc_total_mem_capacity(segment.name,
-                                                                   size);
 
             LOG(INFO) << "[CXL Segment Mounted Successfully] Segment name: "
                       << segment.name
@@ -110,7 +106,6 @@ ErrorCode ScopedSegmentAccess::MountSegment(const Segment& segment,
         segment, SegmentStatus::OK, std::move(allocator)};
     segment_manager_->client_by_name_[segment.name] = client_id;
     MasterMetricManager::instance().inc_total_mem_capacity(segment.name, size);
-    MasterMetricManager::instance().inc_total_dram_capacity(segment.name, size);
 
     return ErrorCode::OK;
 }
@@ -222,13 +217,11 @@ ErrorCode ScopedSegmentAccess::CommitUnmountSegment(
     // segment_id -> segment_name
     std::string segment_name;
     bool is_cxl = false;
-    bool is_cxl = false;
     auto&& segment = segment_manager_->mounted_segments_.find(segment_id);
     if (segment != segment_manager_->mounted_segments_.end()) {
         segment_name = segment->second.segment.name;
         // Also remove from segment_name_client_id_map_
         segment_manager_->client_by_name_.erase(segment_name);
-        is_cxl = (segment->second.segment.protocol == "cxl");
         is_cxl = (segment->second.segment.protocol == "cxl");
     }
     // Remove from mounted_segments_
@@ -237,8 +230,6 @@ ErrorCode ScopedSegmentAccess::CommitUnmountSegment(
     // Decrease the total capacity
     if (!is_cxl) {
         MasterMetricManager::instance().dec_total_mem_capacity(
-            segment_name, metrics_dec_capacity);
-        MasterMetricManager::instance().dec_total_dram_capacity(
             segment_name, metrics_dec_capacity);
     }
 
@@ -316,26 +307,15 @@ bool ScopedSegmentAccess::ExistsSegmentName(
 
 void SegmentManager::initializeCxlAllocator(const std::string& cxl_path,
                                             const size_t cxl_size) {
-    VLOG(1) << "Init CXL global allocator.";
-    VLOG(1) << "[CXL] create allocator with "
-            << "path=" << cxl_path << " base=0x" << std::hex << DEFAULT_CXL_BASE
-            << std::dec << " size=" << cxl_size << " (" << std::fixed
-            << std::setprecision(2) << cxl_size / (1024.0 * 1024 * 1024)
-            << " GB)";
+    LOG(INFO) << "Init CXL global allocator.";
+    LOG(INFO) << "[CXL] create allocator with " << "path=" << cxl_path
+              << " base=0x" << std::hex << DEFAULT_CXL_BASE << std::dec
+              << " size=" << cxl_size << " (" << std::fixed
+              << std::setprecision(2) << cxl_size / (1024.0 * 1024 * 1024)
+              << " GB)";
 
     cxl_global_allocator_ = std::make_shared<CachelibBufferAllocator>(
         cxl_path, DEFAULT_CXL_BASE, cxl_size, cxl_path);
-}
-void SegmentManager::initializeCxlAllocator(const std::string& cxl_path,
-                                            const size_t cxl_size) {
-    VLOG(1) << "Init CXL global allocator.";
-    VLOG(1) << "[CXL] create allocator with "
-            << "path=" << cxl_path << " base=0x" << std::hex << DEFAULT_CXL_BASE
-            << std::dec << " size=" << cxl_size << " (" << std::fixed
-            << std::setprecision(2) << cxl_size / (1024.0 * 1024 * 1024)
-            << " GB)";
-
-    cxl_global_allocator_ = std::make_shared<CachelibBufferAllocator>(
-        cxl_path, DEFAULT_CXL_BASE, cxl_size, cxl_path);
+    MasterMetricManager::instance().inc_total_mem_capacity(cxl_path, cxl_size);
 }
 }  // namespace mooncake
